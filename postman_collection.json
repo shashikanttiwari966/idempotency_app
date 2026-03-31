@@ -1,0 +1,153 @@
+{
+  "info": {
+    "name": "Rails 8 Idempotent Request Service",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:3000" },
+    { "key": "idempotency_key", "value": "{{$guid}}" },
+    { "key": "request_id", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Create Request (Payment)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.collectionVariables.set('request_id', body.id);",
+              "pm.test('Status is 202', () => pm.response.to.have.status(202));",
+              "pm.test('Has idempotency_key', () => pm.expect(body.idempotency_key).to.exist);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/api/v1/requests",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Idempotency-Key", "value": "{{idempotency_key}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"request\": {\n    \"request_type\": \"payment\",\n    \"payload\": { \"amount\": 99.99, \"currency\": \"USD\" }\n  }\n}"
+        }
+      }
+    },
+    {
+      "name": "2. Duplicate Request (Same Key) → 202 / no reprocess",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/api/v1/requests",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Idempotency-Key", "value": "{{idempotency_key}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"request\": {\n    \"request_type\": \"payment\",\n    \"payload\": { \"amount\": 99.99, \"currency\": \"USD\" }\n  }\n}"
+        }
+      }
+    },
+    {
+      "name": "3. Get Request Status",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/api/v1/requests/{{request_id}}",
+        "header": [{ "key": "Content-Type", "value": "application/json" }]
+      }
+    },
+    {
+      "name": "4. Cancel Request",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Cancelled or already terminal', () => {",
+              "  pm.expect([200, 422]).to.include(pm.response.code);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "url": "{{base_url}}/api/v1/requests/{{request_id}}/cancel",
+        "header": [{ "key": "Content-Type", "value": "application/json" }]
+      }
+    },
+    {
+      "name": "5. Missing Idempotency-Key → 400",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/api/v1/requests",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"request\": {\n    \"request_type\": \"payment\",\n    \"payload\": { \"amount\": 50 }\n  }\n}"
+        }
+      }
+    },
+    {
+      "name": "6. Notification Request",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/api/v1/requests",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Idempotency-Key", "value": "{{$guid}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"request\": {\n    \"request_type\": \"notification\",\n    \"payload\": { \"recipient\": \"user@example.com\", \"channel\": \"email\" }\n  }\n}"
+        }
+      }
+    },
+    {
+      "name": "7. Report Request (slow)",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/api/v1/requests",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Idempotency-Key", "value": "{{$guid}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"request\": {\n    \"request_type\": \"report\",\n    \"payload\": { \"format\": \"pdf\" }\n  }\n}"
+        }
+      }
+    },
+    {
+      "name": "8. Health Check",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/health"
+      }
+    }
+  ]
+}

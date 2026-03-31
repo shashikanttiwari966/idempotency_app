@@ -1,0 +1,11 @@
+# Read about fixtures at https://api.rubyonrails.org/classes/ActiveRecord/FixtureSet.html
+
+one:
+  idempotency_key: MyString
+  status: MyString
+  response: MyText
+
+two:
+  idempotency_key: MyString
+  status: MyString
+  response: MyText
